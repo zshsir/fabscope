@@ -45,7 +45,13 @@
 
 ## 3D 数字孪生
 
-![数字孪生](./shots/twin-RT-28LP.png)
+<p align="center">
+  <img src="./shots/twin-RT-28LP.png" width="49%" />
+  <img src="./shots/twin-drilldown.png" width="49%" />
+</p>
+<p align="center">
+  <sub>左：28nm 逻辑平台车间全景　右：点击机台下钻，侧栏给出利用率与本工序在制批次</sub>
+</p>
 
 **为什么值得做 3D**：2D 流程图能表达「顺序」，表达不了「空间」。而 Fab 里三件事只有空间能说清：
 

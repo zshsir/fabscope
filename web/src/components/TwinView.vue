@@ -457,12 +457,9 @@ function onPointerDown(ev: PointerEvent) {
 function onPointerUp(ev: PointerEvent) {
   const moved = Math.hypot(ev.clientX - downAt.x, ev.clientY - downAt.y)
   if (moved > 6 || performance.now() - downAt.t > 500) return
-  const t = pickTool(ev)
-  selected.value = t
-  if (t) {
-    const z = layout.value?.zones.find((v) => v.group === t.group)
-    if (z) frameCamera(z.kind)
-  }
+  // 点机台只开侧栏，不动相机：巡检时镜头被拽走会让人丢失方位感，
+  // 想聚焦某个区用左侧的区名按钮。
+  selected.value = pickTool(ev)
 }
 
 function onKey(ev: KeyboardEvent) {
@@ -676,8 +673,8 @@ defineExpose({ focusZone, resetView, toggleRotate })
       </button>
     </div>
 
-    <!-- 告警条 -->
-    <div class="twin-alerts">
+    <!-- 告警条：下钻时让位给侧栏，避免两块浮层叠在一起 -->
+    <div v-if="!selected" class="twin-alerts">
       <div v-for="(a, i) in data?.alerts || []" :key="i" class="alert-item" :class="a.level">
         <span class="lv">{{ a.level === 'error' ? '告警' : a.level === 'warn' ? '注意' : '正常' }}</span>
         {{ a.text }}
