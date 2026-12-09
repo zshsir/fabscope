@@ -5,6 +5,23 @@ __pycache__/
 *.db
 .pytest_cache/
 .chrome/
-shots/*.html
 .env
 .DS_Store
+
+# 截图工具用的临时 Chrome profile 与调试脚本
+.tmp-chrome-*/
+.tmp-*.mjs
+deploy.tgz
+
+# 截图目录只留 README 引用的图，其余是本地调试过程产物
+shots/*
+!shots/flow-RT-28LP.png
+!shots/flow-RT-40HV.png
+!shots/twin-RT-28LP.png
+!shots/twin-drilldown.png
+!shots/wafer-RT-28LP.png
+!shots/wip-RT-40HV.png
+!shots/live-final-twin.png
+!shots/live-final-follow.png
+!shots/twin-04-scenario.png
+!shots/twin-12-hotlots.png
