@@ -13,7 +13,7 @@ from fastapi import APIRouter, Depends, HTTPException, Query
 from sqlalchemy import case, func, select
 from sqlalchemy.orm import Session
 
-from . import models
+from . import defect, models
 from .db import get_session
 from .seed import SEED
 from .wafer import PATTERN_LABEL, build_wafer
@@ -432,5 +432,66 @@ def yield_trend(
             "ucl": round(mean + 3 * sigma, 2),
             "lcl": round(mean - 3 * sigma, 2),
             "sigma": round(sigma, 3),
+        },
+    }
+
+
+@router.get("/wafer/{wafer_id}/diagnose")
+def wafer_diagnose(wafer_id: int, session: Session = Depends(get_session)) -> dict:
+    """缺陷模式识别：从 die 失效分布反推工艺异常类型。"""
+    w = session.get(models.Wafer, wafer_id)
+    if w is None:
+        raise HTTPException(404, "wafer not found")
+    dies = [{"x": d[0], "y": d[1], "ok": d[2]} for d in build_wafer(w.seed, w.pattern)]
+    result = defect.diagnose(dies)
+    result.update(
+        {
+            "wafer_id": w.id,
+            "wafer_no": w.wafer_no,
+            "lot_no": w.lot.lot_no,
+            "actual": w.pattern,
+            "actual_label": PATTERN_LABEL.get(w.pattern, w.pattern),
+            "predicted_label": PATTERN_LABEL.get(result["pattern"], result["pattern"]),
+            "correct": result["pattern"] == w.pattern,
+        }
+    )
+    return result
+
+
+@router.get("/defect/eval")
+def defect_eval(limit: int = Query(300, le=1000), session: Session = Depends(get_session)) -> dict:
+    """在 N 片晶圆上跑识别，给出准确率与混淆矩阵。
+
+    注意：这里用的是种子数据里"已知的真实缺陷模式"作对照，
+    相当于用生成器的标签做验证集——它能反映特征规则的分辨能力，
+    但不能替代真实产线上的盲测。
+    """
+    wafers = session.scalars(select(models.Wafer).limit(limit)).all()
+    labels = list(PATTERN_LABEL.keys())
+    confusion = {a: {b: 0 for b in labels} for a in labels}
+    correct = 0
+    per_pattern: dict[str, dict] = {a: {"total": 0, "correct": 0} for a in labels}
+
+    for w in wafers:
+        dies = [{"x": d[0], "y": d[1], "ok": d[2]} for d in build_wafer(w.seed, w.pattern)]
+        pred = defect.diagnose(dies)["pattern"]
+        confusion[w.pattern][pred] += 1
+        per_pattern[w.pattern]["total"] += 1
+        if pred == w.pattern:
+            correct += 1
+            per_pattern[w.pattern]["correct"] += 1
+
+    total = len(wafers)
+    return {
+        "total": total,
+        "accuracy": round(correct / total, 4) if total else 0,
+        "labels": labels,
+        "confusion": confusion,
+        "per_pattern": {
+            k: {
+                "total": v["total"],
+                "accuracy": round(v["correct"] / v["total"], 4) if v["total"] else None,
+            }
+            for k, v in per_pattern.items()
         },
     }

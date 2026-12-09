@@ -91,6 +91,26 @@ export interface YieldTrendData {
   spc: { mean: number; ucl: number; lcl: number; sigma: number }
 }
 
+export interface Diagnosis {
+  pattern: string
+  predicted_label: string
+  actual: string
+  actual_label: string
+  correct: boolean
+  confidence: number
+  reasons: string[]
+  features: Record<string, number>
+  wafer_no: number
+  lot_no: string
+}
+export interface DefectEval {
+  total: number
+  accuracy: number
+  labels: string[]
+  per_pattern: Record<string, { total: number; accuracy: number | null }>
+  confusion: Record<string, Record<string, number>>
+}
+
 export const api = {
   overview: () => get<Overview>('/overview'),
   processFlow: (route: string) => get<ProcessFlow>('/process-flow', { route }),
@@ -100,4 +120,6 @@ export const api = {
   wafer: (id: number) => get<WaferDetail>(`/wafer/${id}`),
   equipment: (hours = 24) => get<EquipmentData>('/equipment', { hours }),
   trend: (route: string, days = 60) => get<YieldTrendData>('/yield/trend', { route, days }),
+  diagnose: (id: number) => get<Diagnosis>(`/wafer/${id}/diagnose`),
+  defectEval: (limit = 800) => get<DefectEval>('/defect/eval', { limit }),
 }

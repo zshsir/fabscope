@@ -126,3 +126,39 @@ def test_wip_seq_total_matches_route():
         expected = 16 if it["route"] == "RT-28LP" else 15
         assert it["seq_total"] == expected
         assert 0 < it["progress"] <= 100
+
+
+def test_defect_diagnose_scratch():
+    """划伤是细长带状：线性度高、次轴窄。"""
+    from app import defect
+    from app.wafer import build_wafer
+
+    # 找一片已知划伤的晶圆
+    dies = [{"x": d[0], "y": d[1], "ok": d[2]} for d in build_wafer(1, "scratch")]
+    f = defect.extract_features(dies)
+    assert f.linearity > 0.9
+    assert f.minor_std < 12
+
+
+def test_defect_diagnose_center_vs_random():
+    """中心聚集的内圈占比要显著高于随机分布，这是判据的基础。"""
+    from app import defect
+    from app.wafer import build_wafer
+
+    center = defect.extract_features(
+        [{"x": d[0], "y": d[1], "ok": d[2]} for d in build_wafer(7, "center")]
+    )
+    random = defect.extract_features(
+        [{"x": d[0], "y": d[1], "ok": d[2]} for d in build_wafer(7, "random")]
+    )
+    assert center.inner_ratio > random.inner_ratio * 2
+    assert center.inner_ratio > 0.30
+
+
+def test_defect_eval_accuracy_baseline():
+    """识别准确率是回归防线，掉下 95% 说明特征或阈值被改坏了。"""
+    r = client.get("/api/defect/eval?limit=400").json()
+    assert r["total"] == 400
+    assert r["accuracy"] >= 0.95
+    # 正常片不允许误报
+    assert r["per_pattern"]["none"]["accuracy"] >= 0.99

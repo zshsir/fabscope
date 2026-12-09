@@ -1,6 +1,25 @@
 <script setup lang="ts">
 import { computed, onMounted, ref, watch } from 'vue'
-import { api, type Die, type Lot, type WaferDetail, type WaferItem } from '../api'
+import {
+  api,
+  type DefectEval,
+  type Diagnosis,
+  type Die,
+  type Lot,
+  type WaferDetail,
+  type WaferItem,
+} from '../api'
+
+const FEATURE_LABEL: Record<string, string> = {
+  fail_count: '失效 die 数',
+  fail_ratio: '失效占比',
+  inner_ratio: '内圈占比（面积 9.4%）',
+  ring_ratio: '中环占比（面积 26.1%）',
+  edge_ratio: '边缘占比（面积 41.9%）',
+  linearity: '主成分占比',
+  minor_std_mm: '次轴标准差 (mm)',
+  local_share: '局部集中度',
+}
 
 const props = defineProps<{ route: string }>()
 
@@ -9,6 +28,8 @@ const lotNo = ref('')
 const wafers = ref<WaferItem[]>([])
 const activeId = ref<number | null>(null)
 const detail = ref<WaferDetail | null>(null)
+const diag = ref<Diagnosis | null>(null)
+const evalInfo = ref<DefectEval | null>(null)
 const loading = ref(false)
 
 const tip = ref<{ show: boolean; x: number; y: number; text: string }>({
@@ -43,6 +64,7 @@ async function loadWafer(id: number) {
   activeId.value = id
   try {
     detail.value = await api.wafer(id)
+    diag.value = await api.diagnose(id)
   } finally {
     loading.value = false
   }
@@ -69,7 +91,24 @@ watch(() => props.route, async () => {
 })
 onMounted(async () => {
   await loadLots()
-  await loadWafers()
+
+  // ?wafer=<id> 深链：直接定位到某一片，方便演示特定缺陷形态
+  const wanted = Number(new URLSearchParams(location.search).get('wafer'))
+  if (wanted) {
+    const w = await api.wafer(wanted)
+    // 深链指向的批次可能不在默认的 40 条里，先补进下拉框，否则选项显示为空
+    if (!lots.value.some((l) => l.lot_no === w.lot_no)) {
+      const res = await api.wip({ route: props.route, q: w.lot_no, limit: 1 })
+      if (res.items.length) lots.value = [res.items[0], ...lots.value]
+    }
+    lotNo.value = w.lot_no
+    await loadWafers()
+    await loadWafer(wanted)
+  } else {
+    await loadWafers()
+  }
+  // 识别准确率在 800 片上离线验证，页面只取一次
+  evalInfo.value = await api.defectEval(800)
 })
 </script>
 
@@ -147,6 +186,51 @@ onMounted(async () => {
           <div class="kv-row"><span>Die 尺寸</span><span>8 × 8 mm</span></div>
           <div class="kv-row"><span>晶圆规格</span><span>300 mm</span></div>
         </div>
+      </div>
+
+      <div class="card">
+        <div class="card-head">
+          <h2>缺陷模式识别</h2>
+          <span class="hint">空间特征规则分类</span>
+          <div class="right">
+            <span v-if="diag" class="pill" :class="diag.correct ? 'running' : 'hold'">
+              {{ diag.correct ? '与标注一致' : '与标注不符' }}
+            </span>
+          </div>
+        </div>
+
+        <template v-if="diag">
+          <div style="display: flex; align-items: baseline; gap: 8px">
+            <div class="kpi-value" style="font-size: 22px">{{ diag.predicted_label }}</div>
+            <span class="pill normal">置信度 {{ (diag.confidence * 100).toFixed(0) }}%</span>
+          </div>
+
+          <div class="kv-list">
+            <div class="kv-row"><span>人工标注</span><span>{{ diag.actual_label }}</span></div>
+            <div class="kv-row"><span>失效 die</span><span>{{ diag.features.fail_count }} / {{ detail?.die_total }}</span></div>
+          </div>
+
+          <div class="side-title" style="margin-top: 12px">判定依据</div>
+          <div
+            v-for="(r, i) in diag.reasons"
+            :key="i"
+            style="font-size: 12px; color: var(--ink2); line-height: 1.7; padding-left: 10px; position: relative"
+          >
+            <span style="position: absolute; left: 0; top: 7px; width: 3px; height: 3px; border-radius: 50%; background: #9aa6b8"></span>
+            {{ r }}
+          </div>
+
+          <div class="side-title" style="margin-top: 12px">特征值</div>
+          <div v-for="(v, k) in diag.features" :key="k" class="kv-row">
+            <span>{{ FEATURE_LABEL[k] || k }}</span><span class="mono">{{ v }}</span>
+          </div>
+
+          <div v-if="evalInfo" style="margin-top: 12px; font-size: 11px; color: var(--ink3); line-height: 1.6">
+            在 {{ evalInfo.total }} 片上离线验证：识别准确率
+            <b style="color: var(--teal)">{{ (evalInfo.accuracy * 100).toFixed(1) }}%</b>
+          </div>
+        </template>
+        <div v-else class="empty">选择晶圆后显示</div>
       </div>
 
       <div class="card">
