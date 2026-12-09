@@ -1,0 +1,10 @@
+node_modules/
+dist/
+__pycache__/
+*.py[cod]
+*.db
+.pytest_cache/
+.chrome/
+shots/*.html
+.env
+.DS_Store

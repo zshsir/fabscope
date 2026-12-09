@@ -1,0 +1,13 @@
+services:
+  fabscope:
+    build: .
+    ports:
+      - "8021:8021"
+    environment:
+      # 切换 PostgreSQL 时改这一行即可，模型层未使用 SQLite 专有语法
+      DATABASE_URL: sqlite:////data/fabscope.db
+    volumes:
+      - fabscope-data:/data
+
+volumes:
+  fabscope-data:

@@ -1,0 +1,102 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 960 560" width="960" height="560" font-family="PingFang SC, Microsoft YaHei, Segoe UI, sans-serif">
+  <defs>
+    <marker id="arrow" markerWidth="10" markerHeight="10" refX="8" refY="3.2" orient="auto">
+      <path d="M0,0 L8,3.2 L0,6.4 Z" fill="#8fa0b8"/>
+    </marker>
+    <style>
+      .layer { fill: #ffffff; stroke: #d8e0ea; stroke-width: 1.4; rx: 12; }
+      .chip  { fill: #f6f8fc; stroke: #e2e9f2; stroke-width: 1; rx: 7; }
+      .t     { fill: #1f2937; font-size: 13px; font-weight: 600; }
+      .t2    { fill: #4b5768; font-size: 12px; }
+      .t3    { fill: #7b8798; font-size: 11px; }
+      .lt    { fill: #8fa0b8; font-size: 11px; font-weight: 600; letter-spacing: 1px; }
+      .accent{ fill: #1a56db; }
+    </style>
+  </defs>
+
+  <rect x="0" y="0" width="960" height="560" fill="#fbfcfe"/>
+
+  <!-- ============ 浏览器层 ============ -->
+  <text class="lt" x="24" y="106">BROWSER</text>
+  <rect class="layer" x="112" y="44" width="820" height="124"/>
+  <text class="t" x="136" y="72">Vue 3 + TypeScript + Vite</text>
+  <text class="t3" x="360" y="72">单页应用 · 5 个业务视图 · 构建产物由后端托管</text>
+
+  <rect class="chip" x="136" y="88" width="176" height="58"/>
+  <text class="t2" x="150" y="110">X6 工序流程图</text>
+  <text class="t3" x="150" y="130">HTML 节点 · 正交路由</text>
+
+  <rect class="chip" x="328" y="88" width="176" height="58"/>
+  <text class="t2" x="342" y="110">ECharts 良率趋势</text>
+  <text class="t3" x="342" y="130">按需引入 · 3σ 控制图</text>
+
+  <rect class="chip" x="520" y="88" width="176" height="58"/>
+  <text class="t2" x="534" y="110">SVG Wafer Map</text>
+  <text class="t3" x="534" y="130">1057 die · 逐颗 hover</text>
+
+  <rect class="chip" x="712" y="88" width="196" height="58"/>
+  <text class="t2" x="726" y="110">CSS 设备甘特</text>
+  <text class="t3" x="726" y="130">17 机台 · 24h 时间轴</text>
+
+  <!-- 箭头 -->
+  <line x1="522" y1="170" x2="522" y2="206" stroke="#8fa0b8" stroke-width="1.4" marker-end="url(#arrow)"/>
+  <text class="t3" x="534" y="193">/api（同源，无跨域）</text>
+
+  <!-- ============ 服务层 ============ -->
+  <text class="lt" x="24" y="282">SERVER</text>
+  <rect class="layer" x="112" y="214" width="820" height="136"/>
+  <text class="t" x="136" y="242">FastAPI</text>
+  <text class="t3" x="212" y="242">7 个聚合接口 · 业务口径在服务端收口</text>
+
+  <rect class="chip" x="136" y="258" width="240" height="72"/>
+  <text class="t2" x="150" y="280">routers</text>
+  <text class="t3" x="150" y="299">overview · process-flow</text>
+  <text class="t3" x="150" y="316">wip · wafer · equipment · trend</text>
+
+  <rect class="chip" x="392" y="258" width="240" height="72"/>
+  <text class="t2" x="406" y="280">wafer.py</text>
+  <text class="t3" x="406" y="299">(seed, pattern) → die 图</text>
+  <text class="t3" x="406" y="316">确定性重建 · lru_cache</text>
+
+  <rect class="chip" x="648" y="258" width="260" height="72"/>
+  <text class="t2" x="662" y="280">seed.py</text>
+  <text class="t3" x="662" y="299">确定性种子 · 过期自动重建</text>
+  <text class="t3" x="662" y="316">工艺路线变更一致性校验</text>
+
+  <!-- 箭头 -->
+  <line x1="522" y1="352" x2="522" y2="388" stroke="#8fa0b8" stroke-width="1.4" marker-end="url(#arrow)"/>
+  <text class="t3" x="534" y="375">SQLAlchemy 2.0</text>
+
+  <!-- ============ 数据层 ============ -->
+  <text class="lt" x="24" y="448">DATA</text>
+  <rect class="layer" x="112" y="396" width="820" height="118"/>
+  <text class="t" x="136" y="424">SQLite（开发） / PostgreSQL（生产）</text>
+  <text class="t3" x="470" y="424">改 DATABASE_URL 即可切换，模型层无方言依赖</text>
+
+  <rect class="chip" x="136" y="440" width="118" height="52"/>
+  <text class="t2" x="150" y="462">routes</text>
+  <text class="t3" x="150" y="480">工艺路线</text>
+
+  <rect class="chip" x="266" y="440" width="118" height="52"/>
+  <text class="t2" x="280" y="462">steps</text>
+  <text class="t3" x="280" y="480">工步序列</text>
+
+  <rect class="chip" x="396" y="440" width="118" height="52"/>
+  <text class="t2" x="410" y="462">lots</text>
+  <text class="t3" x="410" y="480">生产批次</text>
+
+  <rect class="chip" x="526" y="440" width="118" height="52"/>
+  <text class="t2" x="540" y="462">wafers</text>
+  <text class="t3" x="540" y="480">晶圆元数据</text>
+
+  <rect class="chip" x="656" y="440" width="118" height="52"/>
+  <text class="t2" x="670" y="462">equipment</text>
+  <text class="t3" x="670" y="480">机台</text>
+
+  <rect class="chip" x="786" y="440" width="122" height="52"/>
+  <text class="t2" x="800" y="462">yield_daily</text>
+  <text class="t3" x="800" y="480">良率日汇总</text>
+
+  <!-- 规模注记 -->
+  <text class="t3" x="112" y="542">数据规模：2 条工艺路线 · 85 批在制 · 2125 片晶圆 · 1057 die/片 · 17 台机台 · 90 天良率</text>
+</svg>
