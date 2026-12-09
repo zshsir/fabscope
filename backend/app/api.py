@@ -7,15 +7,16 @@
 from __future__ import annotations
 
 from datetime import date, datetime, timedelta
-from random import Random
 
-from fastapi import APIRouter, Depends, HTTPException, Query
+from fastapi import APIRouter, Depends, HTTPException, Query, Response
+from pydantic import BaseModel, Field
 from sqlalchemy import case, func, select
 from sqlalchemy.orm import Session
 
-from . import defect, models
+from . import copilot, defect, llm, models
+from . import equipment as equipment_mod
+from . import report as report_mod
 from .db import get_session
-from .seed import SEED
 from .wafer import PATTERN_LABEL, build_wafer
 
 router = APIRouter(prefix="/api")
@@ -51,94 +52,8 @@ def _wip_by_step(session: Session) -> dict[int, int]:
 
 
 def _equipment_timeline(hours: int = 24) -> list[dict]:
-    """设备状态时间轴。
-
-    时序数据按需生成而非落库：24h × 17 台设备的明细在真实 MES 里是千万级，
-    演示环境用确定性伪数据即可，同时保证每次刷新看到的是同一份。
-    """
-    tools = [
-        ("LITHO-01", "ASML NXT:1980Di #1", "LITHO"),
-        ("LITHO-02", "ASML NXT:1980Di #2", "LITHO"),
-        ("LITHO-03", "ASML NXT:2000i", "LITHO"),
-        ("ETCH-01", "LAM Kiyo45 #1", "ETCH"),
-        ("ETCH-02", "LAM Kiyo45 #2", "ETCH"),
-        ("ETCH-03", "LAM Kiyo45 #3", "ETCH"),
-        ("DEPO-01", "AMAT Producer GT #1", "DEPO"),
-        ("DEPO-02", "AMAT Producer GT #2", "DEPO"),
-        ("DEPO-03", "AMAT Centura", "DEPO"),
-        ("IMPL-01", "AMAT VIISta HCP #1", "IMPL"),
-        ("IMPL-02", "AMAT VIISta HCP #2", "IMPL"),
-        ("CMP-01", "EBARA F-REX300 #1", "CMP"),
-        ("CMP-02", "EBARA F-REX300 #2", "CMP"),
-        ("CLEAN-01", "SCREEN SU-3100 #1", "CLEAN"),
-        ("CLEAN-02", "SCREEN SU-3100 #2", "CLEAN"),
-        ("METRO-01", "KLA Surfscan SP7", "METRO"),
-        ("METRO-02", "KLA Archer 750", "METRO"),
-    ]
-
-    out: list[dict] = []
-    for idx, (code, name, group) in enumerate(tools):
-        rng = Random(SEED + idx * 97)
-        blocks: list[dict] = []
-        cursor = 0.0
-
-        while cursor < hours - 0.05:
-            roll = rng.random()
-            if roll < 0.74:
-                state = "run"
-            elif roll < 0.88:
-                state = "setup"
-            elif roll < 0.96:
-                state = "idle"
-            else:
-                state = "pm"
-            length = min(rng.uniform(0.6, 2.6), hours - cursor)
-            lot = f"LOT-{rng.randint(1000, 9999)}" if state == "run" else ""
-            blocks.append({"start": round(cursor, 2), "end": round(cursor + length, 2), "state": state, "lot": lot})
-            cursor += length
-
-        # 三分之一的机台插入一次停机/保养：先按时间点切分，再把区间整体替换，
-        # 避免"游标正好落在事件起点"这种依赖随机数巧合的写法。
-        incident = rng.random()
-        if incident < 0.26:
-            inc_state = "down" if incident < 0.10 else "pm"
-            inc_len = rng.uniform(1.5, 4.5)
-            # 一半的异常延续到窗口末尾，这样"当前停机"才有真实可看的数据
-            if rng.random() < 0.55:
-                inc_end = hours
-                inc_at = max(1.0, hours - inc_len)
-            else:
-                inc_at = rng.uniform(4, 16)
-                inc_end = min(inc_at + inc_len, hours)
-            cut_points = sorted({round(inc_at, 2), round(inc_end, 2)})
-            for t in cut_points:
-                split: list[dict] = []
-                for b in blocks:
-                    if b["start"] < t < b["end"]:
-                        split.append({**b, "end": round(t, 2)})
-                        split.append({**b, "start": round(t, 2)})
-                    else:
-                        split.append(b)
-                blocks = split
-            blocks = [
-                b for b in blocks if not (b["start"] >= inc_at - 0.01 and b["end"] <= inc_end + 0.01)
-            ]
-            blocks.append({"start": round(inc_at, 2), "end": round(inc_end, 2), "state": inc_state, "lot": ""})
-            blocks.sort(key=lambda b: b["start"])
-
-        run_h = sum(b["end"] - b["start"] for b in blocks if b["state"] == "run")
-        current = blocks[-1]["state"] if blocks else "idle"
-        out.append(
-            {
-                "code": code,
-                "name": name,
-                "group": group,
-                "utilization": round(run_h * 100 / hours, 1),
-                "current_state": current,
-                "blocks": blocks,
-            }
-        )
-    return out
+    """设备状态时间轴（实现见 equipment.py，周报/月报共用同一份口径）。"""
+    return equipment_mod.timeline(hours)
 
 
 @router.get("/health")
@@ -613,4 +528,87 @@ def twin(route: str = "RT-28LP", session: Session = Depends(get_session)) -> dic
         "kpi": ov["kpi"],
         "alerts": ov["alerts"],
         "bottlenecks": ov["bottlenecks"],
+        # 24h 状态块按机台码索引：点开一台机台就能画出"时间都去哪了"，
+        # 不必为一个侧栏再发一次 /api/equipment
+        "timeline": {t["code"]: t["blocks"] for t in timeline},
     }
+
+
+# ---------- 自然语言孪生副驾 ----------
+# 副驾不另建数据源：它读的就是 /twin 的同一份 payload。
+# 这样「回答里的数字」和「场景里看到的」永远对得上，不会出现两套口径。
+
+
+class AskBody(BaseModel):
+    question: str = Field(min_length=1, max_length=200)
+    route: str = "RT-28LP"
+
+
+@router.post("/copilot/ask")
+def copilot_ask(body: AskBody, session: Session = Depends(get_session)) -> dict:
+    """一句中文 → 回答 + 场景动作。
+
+    engine=rule 表示规则引擎出的结果（可复现、离线可用）；engine=llm 表示配了 apiKey 且模型规划成功。
+    模型失败会在 trace 里留下回落原因，前端原样展示——演示时"为什么它的回答变了"要能解释。
+    """
+    data = twin(route=body.route, session=session)
+    return copilot.ask(body.question, data)
+
+
+@router.get("/copilot/suggestions")
+def copilot_suggestions(route: str = "RT-28LP", session: Session = Depends(get_session)) -> dict:
+    """开场追问建议：从当前数据挑，不写死。"""
+    data = twin(route=route, session=session)
+    return {"items": copilot.suggestions(data)}
+
+
+@router.get("/copilot/status")
+def copilot_status() -> dict:
+    return {
+        "llm": llm.available(),
+        "engine": "llm+rule" if llm.available() else "rule",
+        "note": "规则引擎离线可跑；配置 FABSCOPE_LLM_API_KEY 后由大模型出同一套 ops DSL。",
+    }
+
+
+# ---------- 周报 / 月报 ----------
+# 报表和孪生同源：都是 equipment.timeline() 与 YieldDaily 的同一套口径，
+# 否则用户会发现"大屏说稼动 78%，周报说 74%"这种对着干的情况。
+
+
+@router.get("/report")
+def report(
+    period: str = Query("week", pattern="^(week|month)$"),
+    route: str = "RT-28LP",
+    session: Session = Depends(get_session),
+) -> dict:
+    """多维度周报/月报：良率、设备稼动、产出与在制、质量异常、瓶颈压力。
+
+    每个维度都带 grade（good/warn/bad）与环比 delta，前端按标记上色。
+    """
+    return report_mod.build_report(session, period=period, route=route)
+
+
+@router.get("/report/export")
+def report_export(
+    period: str = Query("week", pattern="^(week|month)$"),
+    route: str = "RT-28LP",
+    fmt: str = Query("md", pattern="^(md|xlsx)$"),
+    session: Session = Depends(get_session),
+):
+    """导出：md 直接给 AI/IM 粘贴，xlsx 给例会与归档。"""
+    rep = report_mod.build_report(session, period=period, route=route)
+    stamp = datetime.now().strftime("%Y%m%d")
+    if fmt == "xlsx":
+        body = report_mod.to_xlsx(rep)
+        media = "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet"
+        name = f"fabscope-{period}-{stamp}.xlsx"
+    else:
+        body = report_mod.to_markdown(rep).encode("utf-8")
+        media = "text/markdown; charset=utf-8"
+        name = f"fabscope-{period}-{stamp}.md"
+    return Response(
+        content=body,
+        media_type=media,
+        headers={"Content-Disposition": f'attachment; filename="{name}"'},
+    )

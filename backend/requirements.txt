@@ -1,3 +1,5 @@
 fastapi>=0.115
 uvicorn[standard]>=0.32
 sqlalchemy>=2.0
+# 周报/月报导出 Excel：服务端直接生成 .xlsx，不依赖前端表格库
+openpyxl>=3.1
