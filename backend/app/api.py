@@ -495,3 +495,122 @@ def defect_eval(limit: int = Query(300, le=1000), session: Session = Depends(get
             for k, v in per_pattern.items()
         },
     }
+
+
+# ---------- 3D 数字孪生 ----------
+# 车间布局由工艺路线的拓扑决定，不手写坐标：kind 决定分区，eq_group 决定机台落在哪个区，
+# 工步在路线上的先后决定批次的行进路径。这样换一条路线，孪生场景跟着变，而不是画两张死图。
+KIND_META = [
+    ("litho", "光刻区", "LITHO", "#3b82f6"),
+    ("etch", "刻蚀区", "ETCH", "#8b5cf6"),
+    ("depo", "薄膜沉积区", "DEPO", "#06b6d4"),
+    ("implant", "离子注入区", "IMPL", "#f59e0b"),
+    ("cmp", "研磨区", "CMP", "#10b981"),
+    ("clean", "清洗区", "CLEAN", "#38bdf8"),
+    ("metro", "量测区", "METRO", "#f43f5e"),
+]
+
+
+@router.get("/twin")
+def twin(route: str = "RT-28LP", session: Session = Depends(get_session)) -> dict:
+    """数字孪生场景数据：分区、机台、批次位置、KPI、告警，一次返回。
+
+    位置不在这里算——服务端只给"属于哪个区、在第几道工步、走了多少"，
+    坐标交给前端，因为布局参数（区的大小、间距）属于渲染范畴。
+    """
+    route_row = session.scalar(select(models.Route).where(models.Route.code == route))
+    if route_row is None:
+        raise HTTPException(404, "route not found")
+
+    steps = session.scalars(
+        select(models.Step).where(models.Step.route_id == route_row.id).order_by(models.Step.seq)
+    ).all()
+    wip = _wip_by_step(session)
+    timeline = _equipment_timeline()
+    tools_db = {t.code: t for t in session.scalars(select(models.Equipment)).all()}
+
+    step_payload = []
+    for s in steps:
+        used = wip.get(s.id, 0)
+        step_payload.append(
+            {
+                "id": s.id,
+                "seq": s.seq,
+                "code": s.code,
+                "name": s.name,
+                "kind": s.kind,
+                "eq_group": s.eq_group,
+                "wip": used,
+                "wip_cap": s.wip_cap,
+                "ratio": round(used / s.wip_cap, 3) if s.wip_cap else 0,
+                "status": _status_of(used / s.wip_cap) if s.wip_cap else "idle",
+                "cycle_time_h": s.cycle_time_h,
+            }
+        )
+
+    used_kinds = {s["kind"] for s in step_payload}
+    zones = [
+        {
+            "kind": kind,
+            "name": label,
+            "group": group,
+            "color": color,
+            "active": kind in used_kinds,
+            "step_codes": [s["code"] for s in step_payload if s["kind"] == kind],
+        }
+        for kind, label, group, color in KIND_META
+    ]
+
+    tools = []
+    for t in timeline:
+        db_row = tools_db.get(t["code"])
+        tools.append(
+            {
+                "code": t["code"],
+                "name": t["name"],
+                "group": t["group"],
+                "state": t["current_state"],
+                "utilization": t["utilization"],
+                "chambers": db_row.chambers if db_row else 1,
+                "vendor": db_row.vendor if db_row else "",
+            }
+        )
+
+    now = datetime.now()
+    lots = []
+    for lot in session.scalars(select(models.Lot).where(models.Lot.route_id == route_row.id)):
+        step = next((s for s in steps if s.id == lot.step_id), None)
+        if step is None:
+            continue
+        # 在这道工步上停留的比例，用于把批次摆在两个工位之间而不是叠在一个点上
+        elapsed_h = max(0.0, (now - lot.entered_at).total_seconds() / 3600)
+        progress = min(1.0, elapsed_h / step.cycle_time_h) if step.cycle_time_h else 0.0
+        lots.append(
+            {
+                "lot_no": lot.lot_no,
+                "step_seq": step.seq,
+                "step_code": step.code,
+                "kind": step.kind,
+                "priority": lot.priority,
+                "status": lot.status,
+                "wafer_count": lot.wafer_count,
+                "progress": round(progress, 3),
+            }
+        )
+
+    ov = overview(session=session)
+    return {
+        "route": {
+            "code": route_row.code,
+            "name": route_row.name,
+            "product": route_row.product,
+            "tech_node": route_row.tech_node,
+        },
+        "zones": zones,
+        "steps": step_payload,
+        "tools": tools,
+        "lots": lots,
+        "kpi": ov["kpi"],
+        "alerts": ov["alerts"],
+        "bottlenecks": ov["bottlenecks"],
+    }

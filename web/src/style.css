@@ -300,3 +300,167 @@ table.tbl { width: 100%; border-collapse: collapse; font-size: 12.5px; }
   .g-6 { grid-template-columns: repeat(3, minmax(0, 1fr)); }
   .g-23, .g-32 { grid-template-columns: 1fr; }
 }
+
+/* ================= 3D 数字孪生大屏 ================= */
+/* 大屏是深色语境：车间本身是暗场 + 发光设备，套在浅色页面里会显得脏，
+   所以这一屏单独用深色，并让它铺满内容区（去掉 .content 的内边距）。 */
+.content--twin { padding: 0; overflow: hidden; }
+
+.twin {
+  position: relative;
+  width: 100%;
+  height: 100%;
+  min-height: 520px;
+  background:
+    radial-gradient(1200px 600px at 50% -10%, #12283f 0%, transparent 60%),
+    linear-gradient(180deg, #060c15 0%, #04080f 100%);
+  color: #cfe3f5;
+  overflow: hidden;
+  font-variant-numeric: tabular-nums;
+}
+.twin-canvas { position: absolute; inset: 0; }
+.twin-canvas canvas { display: block; }
+
+/* 顶部 KPI */
+.twin-hud {
+  position: absolute; top: 0; left: 0; right: 0;
+  padding: 14px 18px 12px;
+  background: linear-gradient(180deg, rgba(4,9,16,.92) 0%, rgba(4,9,16,.55) 60%, transparent 100%);
+  pointer-events: none;
+}
+.hud-title {
+  display: flex; align-items: center; gap: 8px;
+  font-size: 13.5px; font-weight: 700; letter-spacing: .01em; color: #e2f1ff;
+}
+.hud-dot {
+  width: 7px; height: 7px; border-radius: 50%; background: #22c55e;
+  box-shadow: 0 0 0 0 rgba(34,197,94,.7);
+  animation: hud-pulse 2s infinite;
+}
+@keyframes hud-pulse {
+  0% { box-shadow: 0 0 0 0 rgba(34,197,94,.55); }
+  70% { box-shadow: 0 0 0 7px rgba(34,197,94,0); }
+  100% { box-shadow: 0 0 0 0 rgba(34,197,94,0); }
+}
+.hud-tech {
+  font-size: 10.5px; font-weight: 600; color: #6ea8d8;
+  border: 1px solid rgba(110,168,216,.4); border-radius: 5px; padding: 1px 6px;
+}
+.hud-kpis { display: flex; gap: 10px; margin-top: 10px; flex-wrap: wrap; }
+.hud-kpi {
+  display: flex; align-items: baseline; gap: 3px;
+  padding: 7px 12px; border-radius: 9px;
+  background: rgba(12,26,42,.72);
+  border: 1px solid rgba(70,120,170,.28);
+  backdrop-filter: blur(6px);
+}
+.hud-kpi b { font-size: 17px; font-weight: 700; color: #eaf6ff; letter-spacing: -.01em; }
+.hud-kpi i { font-size: 10px; color: #6ea8d8; font-style: normal; }
+.hud-kpi span { font-size: 10.5px; color: #7d93aa; margin-left: 5px; }
+
+/* 视角控制 */
+.twin-tools {
+  position: absolute; left: 18px; top: 96px;
+  display: flex; flex-direction: column; gap: 6px;
+}
+.twin-tools button {
+  font: inherit; font-size: 11.5px;
+  padding: 6px 11px; border-radius: 7px; cursor: pointer;
+  background: rgba(12,26,42,.78);
+  border: 1px solid rgba(70,120,170,.3);
+  color: #a9c6df;
+  transition: .16s;
+  text-align: left;
+}
+.twin-tools button:hover { border-color: rgba(110,180,240,.6); color: #dceeff; }
+.twin-tools button.on {
+  background: rgba(26,86,219,.28);
+  border-color: rgba(90,160,240,.65);
+  color: #cfe6ff;
+}
+
+/* 告警 */
+.twin-alerts {
+  position: absolute; right: 18px; top: 96px;
+  width: 268px; display: flex; flex-direction: column; gap: 6px;
+}
+.alert-item {
+  font-size: 11px; line-height: 1.55;
+  padding: 7px 10px; border-radius: 8px;
+  background: rgba(12,26,42,.8);
+  border-left: 2px solid #3b82f6;
+  color: #a9c6df;
+  backdrop-filter: blur(6px);
+}
+.alert-item .lv {
+  display: inline-block; font-size: 9.5px; font-weight: 700;
+  padding: 0 5px; border-radius: 4px; margin-right: 6px;
+  background: rgba(59,130,246,.22); color: #93c5fd;
+}
+.alert-item.error { border-left-color: #ef4444; }
+.alert-item.error .lv { background: rgba(239,68,68,.22); color: #fca5a5; }
+.alert-item.warn { border-left-color: #f59e0b; }
+.alert-item.warn .lv { background: rgba(245,158,11,.22); color: #fcd34d; }
+.alert-item.ok { border-left-color: #22c55e; }
+.alert-item.ok .lv { background: rgba(34,197,94,.2); color: #86efac; }
+
+/* 下钻侧栏 */
+.twin-panel {
+  position: absolute; right: 18px; bottom: 46px; width: 288px;
+  padding: 16px 18px 18px;
+  border-radius: 12px;
+  background: rgba(9,20,33,.94);
+  border: 1px solid rgba(70,120,170,.35);
+  box-shadow: 0 18px 50px rgba(0,0,0,.55);
+  backdrop-filter: blur(10px);
+}
+.panel-close {
+  position: absolute; right: 10px; top: 8px;
+  background: none; border: none; cursor: pointer;
+  font-size: 18px; line-height: 1; color: #5f7b96;
+}
+.panel-close:hover { color: #cfe3f5; }
+.panel-code {
+  font-size: 10.5px; letter-spacing: .08em; color: #6ea8d8; font-weight: 600;
+}
+.twin-panel h3 { font-size: 14px; margin-top: 3px; color: #eaf6ff; font-weight: 700; }
+.panel-tags { display: flex; gap: 6px; margin-top: 10px; flex-wrap: wrap; }
+.panel-tags .tag {
+  font-size: 10px; padding: 2px 7px; border-radius: 5px;
+  border: 1px solid rgba(70,120,170,.35); color: #9dbdd8;
+}
+.panel-block { margin-top: 14px; }
+.panel-label { font-size: 10.5px; color: #7d93aa; margin-bottom: 6px; }
+.util-bar { height: 6px; border-radius: 4px; background: rgba(255,255,255,.08); overflow: hidden; }
+.util-bar > i { display: block; height: 100%; border-radius: 4px; }
+.panel-num { font-size: 13px; font-weight: 700; color: #eaf6ff; margin-top: 5px; }
+.lot-chips { display: flex; flex-wrap: wrap; gap: 4px; margin-top: 7px; }
+.chip {
+  font-size: 9.5px; padding: 1px 5px; border-radius: 4px;
+  background: rgba(56,189,248,.14); color: #7dd3fc;
+  border: 1px solid rgba(56,189,248,.28);
+}
+.chip.hot { background: rgba(244,63,94,.16); color: #fda4af; border-color: rgba(244,63,94,.35); }
+.chip.low { background: rgba(100,116,139,.16); color: #94a3b8; border-color: rgba(100,116,139,.3); }
+.panel-note {
+  font-size: 10.5px; line-height: 1.7; color: #6b829a;
+  margin-top: 14px; padding-top: 12px; border-top: 1px solid rgba(70,120,170,.2);
+}
+
+.slide-enter-active, .slide-leave-active { transition: .22s ease; }
+.slide-enter-from, .slide-leave-to { opacity: 0; transform: translateX(14px); }
+
+/* 底部状态条 */
+.twin-foot {
+  position: absolute; left: 18px; right: 18px; bottom: 12px;
+  display: flex; justify-content: space-between;
+  font-size: 10.5px; color: #52697f; pointer-events: none;
+}
+.twin-foot .fps { color: #3f8fb8; }
+
+.twin-loading {
+  position: absolute; inset: 0; display: grid; place-items: center;
+  font-size: 12.5px; color: #6b829a;
+  background: rgba(4,9,16,.6);
+}
+.hud-scope { font-size: 10px; color: #5c7a93; margin-left: 4px; font-weight: 400; }

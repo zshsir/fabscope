@@ -14,6 +14,7 @@ export default defineConfig({
         manualChunks: {
           x6: ['@antv/x6'],
           charts: ['echarts/core', 'echarts/charts', 'echarts/components', 'echarts/renderers'],
+          three: ['three'],
           vue: ['vue'],
         },
       },

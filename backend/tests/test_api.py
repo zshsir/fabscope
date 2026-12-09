@@ -162,3 +162,35 @@ def test_defect_eval_accuracy_baseline():
     assert r["accuracy"] >= 0.95
     # 正常片不允许误报
     assert r["per_pattern"]["none"]["accuracy"] >= 0.99
+
+
+def test_twin_scene_payload():
+    """数字孪生接口：场景需要的四类对象必须齐，且能对上真实数据。"""
+    d = client.get("/api/twin?route=RT-28LP").json()
+
+    assert d["route"]["code"] == "RT-28LP"
+    assert len(d["steps"]) == 16
+    # 七个工艺区固定存在，但只有该路线用到的区会被点亮
+    assert len(d["zones"]) == 7
+    assert all(z["kind"] for z in d["zones"])
+    assert sum(1 for z in d["zones"] if z["active"]) >= 5
+    # 机台必须都归到某个区，否则前端会漏画
+    zone_groups = {z["group"] for z in d["zones"]}
+    assert all(t["group"] in zone_groups for t in d["tools"])
+    assert len(d["tools"]) == 17
+
+
+def test_twin_lots_only_belong_to_the_route():
+    """场景里的批次必须都在本路线工步上，不能把另一条线的批次画进来。"""
+    a = client.get("/api/twin?route=RT-28LP").json()
+    b = client.get("/api/twin?route=RT-40HV").json()
+
+    step_codes_a = {s["code"] for s in a["steps"]}
+    step_codes_b = {s["code"] for s in b["steps"]}
+    assert {l["step_code"] for l in a["lots"]} <= step_codes_a
+    assert {l["step_code"] for l in b["lots"]} <= step_codes_b
+    assert len(a["lots"]) != len(b["lots"])
+
+
+def test_twin_rejects_unknown_route():
+    assert client.get("/api/twin?route=NOPE").status_code == 404

@@ -1,16 +1,20 @@
 <script setup lang="ts">
-import { computed, onBeforeUnmount, onMounted, ref } from 'vue'
-import { api, type FlowNode, type Overview, type ProcessFlow } from './api'
+import { computed, defineAsyncComponent, onBeforeUnmount, onMounted, ref } from 'vue'
+import { api, type FlowNode, type Overview, type ProcessFlow, type TwinData } from './api'
 import OverviewView from './views/OverviewView.vue'
 import ProcessFlowChart from './components/ProcessFlow.vue'
 import WipBoard from './components/WipBoard.vue'
 import WaferMap from './components/WaferMap.vue'
 import EquipmentBoard from './components/EquipmentBoard.vue'
+// three.js 有 136KB(gzip)，绝大多数时间用户不看这一屏，所以按需加载：
+// 首屏不必为它付代价，点进「数字孪生」时再拉这个 chunk。
+const TwinView = defineAsyncComponent(() => import('./components/TwinView.vue'))
 
-type Tab = 'overview' | 'flow' | 'wip' | 'wafer' | 'equipment'
+type Tab = 'overview' | 'twin' | 'flow' | 'wip' | 'wafer' | 'equipment'
 
 const TABS: { key: Tab; label: string; sub: string }[] = [
   { key: 'overview', label: '总览', sub: '产线健康度与关键指标' },
+  { key: 'twin', label: '数字孪生', sub: '车间三维实时态势' },
   { key: 'flow', label: '工序流程', sub: '工艺路线与在制分布' },
   { key: 'wip', label: '在制品', sub: '批次级在制明细' },
   { key: 'wafer', label: '晶圆良率', sub: 'Die 级良率分布与缺陷形态' },
@@ -35,6 +39,7 @@ function setTab(k: Tab) {
   history.replaceState(null, '', url.toString())
 }
 const overview = ref<Overview | null>(null)
+const twin = ref<TwinData | null>(null)
 const flow = ref<ProcessFlow | null>(null)
 const loading = ref(false)
 const selected = ref<FlowNode | null>(null)
@@ -56,9 +61,14 @@ function tick() {
 async function refresh() {
   loading.value = true
   try {
-    const [o, f] = await Promise.all([api.overview(), api.processFlow(route.value)])
+    const [o, f, t] = await Promise.all([
+      api.overview(),
+      api.processFlow(route.value),
+      api.twin(route.value),
+    ])
     overview.value = o
     flow.value = f
+    twin.value = t
   } catch (e) {
     console.error(e)
   } finally {
@@ -114,6 +124,10 @@ onBeforeUnmount(() => window.clearInterval(timer))
               <rect x="3" y="3" width="7" height="7" rx="1.5" /><rect x="14" y="3" width="7" height="7" rx="1.5" />
               <rect x="3" y="14" width="7" height="7" rx="1.5" /><rect x="14" y="14" width="7" height="7" rx="1.5" />
             </template>
+            <template v-else-if="t.key === 'twin'">
+              <path d="M12 2.8 20.5 7v10L12 21.2 3.5 17V7L12 2.8Z" stroke-linejoin="round" />
+              <path d="M3.5 7 12 11.4 20.5 7M12 11.4v9.8" stroke-linejoin="round" />
+            </template>
             <template v-else-if="t.key === 'flow'">
               <circle cx="6" cy="6" r="2.4" /><circle cx="18" cy="12" r="2.4" /><circle cx="6" cy="18" r="2.4" />
               <path d="M8.4 6h4.2a3 3 0 0 1 3 3v.6M8.4 18h4.2a3 3 0 0 0 3-3v-.6" stroke-linecap="round" />
@@ -164,8 +178,9 @@ onBeforeUnmount(() => window.clearInterval(timer))
         </div>
       </header>
 
-      <section class="content">
+      <section class="content" :class="{ 'content--twin': tab === 'twin' }">
         <OverviewView v-if="tab === 'overview'" :data="overview" :route="route" />
+        <TwinView v-else-if="tab === 'twin'" :data="twin" />
         <ProcessFlowChart
           v-else-if="tab === 'flow'"
           :data="flow"

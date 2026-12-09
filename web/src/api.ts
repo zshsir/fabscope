@@ -111,8 +111,37 @@ export interface DefectEval {
   confusion: Record<string, Record<string, number>>
 }
 
+
+export interface TwinZone {
+  kind: string; name: string; group: string; color: string
+  active: boolean; step_codes: string[]
+}
+export interface TwinStep {
+  id: number; seq: number; code: string; name: string; kind: string; eq_group: string
+  wip: number; wip_cap: number; ratio: number; status: string; cycle_time_h: number
+}
+export interface TwinTool {
+  code: string; name: string; group: string; state: string
+  utilization: number; chambers: number; vendor: string
+}
+export interface TwinLot {
+  lot_no: string; step_seq: number; step_code: string; kind: string
+  priority: string; status: string; wafer_count: number; progress: number
+}
+export interface TwinData {
+  route: { code: string; name: string; product: string; tech_node: string }
+  zones: TwinZone[]
+  steps: TwinStep[]
+  tools: TwinTool[]
+  lots: TwinLot[]
+  kpi: Kpi
+  alerts: Alert[]
+  bottlenecks: Bottleneck[]
+}
+
 export const api = {
   overview: () => get<Overview>('/overview'),
+  twin: (route: string) => get<TwinData>('/twin', { route }),
   processFlow: (route: string) => get<ProcessFlow>('/process-flow', { route }),
   wip: (params: { step?: string; status?: string; route?: string; q?: string; limit?: number }) =>
     get<WipList>('/wip', params),
