@@ -21,7 +21,9 @@ const TABS: { key: Tab; label: string; sub: string }[] = [
   { key: 'equipment', label: '设备状态', sub: '机台时间轴与利用率' },
 ]
 
-const tab = ref<Tab>('overview')
+// 默认落在数字孪生：这一屏最能说明"这是条真实产线"，也是简历/演示的第一印象。
+// 想看指标可以点左侧「总览」，深链 ?tab=overview 仍然生效。
+const tab = ref<Tab>('twin')
 const route = ref('RT-28LP')
 
 // 支持 ?tab=flow&route=RT-40HV 深链：便于直接分享某一页，

@@ -64,6 +64,8 @@ let camTween: { from: THREE.Vector3; to: THREE.Vector3; fromT: THREE.Vector3; to
 let frames = 0
 let fpsClock = 0
 let degraded = false
+// 用户没动过镜头时，容器尺寸变化要重新取景；动过之后就尊重用户视角
+let autoFit = true
 
 const kpiRows = computed(() => {
   const k = props.data?.kpi
@@ -378,7 +380,9 @@ function frameCamera(mode: 'overview' | 'top' | string, instant = false) {
     // 按视锥反算距离：横向用水平 FOV，纵向用"俯视投影后的进深"（乘 sin 俯角），
     // 取两者较大值，这样 3 行车间也能整块进画面，不会切掉最后一排。
     const vFov = THREE.MathUtils.degToRad(camera.fov)
-    const hFov = 2 * Math.atan(Math.tan(vFov / 2) * camera.aspect)
+    // 钳制宽高比：首帧容器宽度可能是中间态，极端 aspect 会把距离算到几千单位外，直接飞出雾区
+    const aspect = Math.min(4, Math.max(0.45, camera.aspect || 1.6))
+    const hFov = 2 * Math.atan(Math.tan(vFov / 2) * aspect)
     const pitch = 0.66
     const dW = spanX / 2 / Math.tan(hFov / 2)
     const dD = ((spanZ * Math.sin(pitch)) / 2) / Math.tan(vFov / 2)
@@ -544,6 +548,9 @@ function resize() {
   renderer.setSize(w, h, false)
   camera.aspect = w / h
   camera.updateProjectionMatrix()
+  // 首次布局时容器可能还是 0 或极窄的中间态，取景会算错；
+  // 等尺寸稳定到合理范围后再按真实宽高重取景，避免相机被推到场景外
+  if (autoFit && layout.value && w >= 320 && h >= 240) frameCamera('overview', true)
 }
 
 /* ---------------- 生命周期 ---------------- */
@@ -567,6 +574,9 @@ onMounted(() => {
   camera.position.set(0, 110, 120)
 
   controls = new OrbitControls(camera, renderer.domElement)
+  controls.addEventListener('start', () => {
+    autoFit = false
+  })
   controls.enableDamping = true
   controls.dampingFactor = 0.07
   controls.maxPolarAngle = Math.PI * 0.46
@@ -630,6 +640,7 @@ function focusZone(kind: string) {
 }
 function resetView() {
   selected.value = null
+  autoFit = true
   frameCamera('overview')
 }
 function toggleRotate() {
