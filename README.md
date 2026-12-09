@@ -5,7 +5,7 @@
 
 > 数据为确定性生成的仿真数据（300mm 晶圆 / 8mm die / 25 片一批），不涉及任何真实产线信息。
 
-**在线体验**：<https://wbapp-up6mq0lgdvtc7tyawsr8qg.apps.workbuddy.host/?sharecode=T5F2YECCNU>
+**在线体验**：<http://47.100.223.220:8888/>
 
 ![演示](./docs/demo.gif)
 
